@@ -1,0 +1,12 @@
+{
+  "WindowLeft": -99999,
+  "WindowTop": -99999,
+  "IdleOpacity": 0.0,
+  "Topmost": true,
+  "HotkeysEnabled": true,
+  "PrimaryBrightness": 80,
+  "SecondaryBrightness": 100,
+  "ShutdownTargetUtcTicks": 0,
+  "GameModeScript": "D:\\geminai\\04_脚本与工具_Scripts\\游戏模式\\游戏模式.bat",
+  "RestoreServiceScript": "D:\\geminai\\04_脚本与工具_Scripts\\游戏模式\\恢复服务.bat"
+}

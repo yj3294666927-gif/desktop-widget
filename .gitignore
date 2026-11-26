@@ -1,0 +1,10 @@
+# 本机运行时配置与日志（不污染仓库）
+config.json
+widget.log
+*.log
+
+# 编译与打包产物（成品统一发布在 GitHub Releases 永久归档）
+SubScreenWidget.exe
+dist/
+*.zip
+*.pdb
