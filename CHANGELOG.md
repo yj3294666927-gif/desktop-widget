@@ -4,6 +4,24 @@
 
 ---
 
+## [v1.1.0] - 2026-12-05
+
+- **成品归档下载**：[SubScreenWidget-v1.1.0-win64.zip](https://github.com/yj3294666927-gif/desktop-widget/releases/download/v1.1.0/SubScreenWidget-v1.1.0-win64.zip)
+- **源码快照**：[Tag v1.1.0](https://github.com/yj3294666927-gif/desktop-widget/tree/v1.1.0)
+
+### 架构升级与修复
+- **仅桌面悬浮（绝不显示在应用窗口之上）**：
+  - 默认切换为仅桌面模式（`Topmost = false`），通过 `GWLP_HWNDPARENT = Progman` + `WM_WINDOWPOSCHANGING` 钉死 `HWND_BOTTOM`，确保所有普通应用程序窗口始终覆盖在胶囊之上。
+  - 完整抵抗 `Win + D` 显示桌面最小化，且兼容 `Wallpaper Engine` 动态壁纸不被吞没。
+  - 新增 `WindowFromPoint` 遮挡检测：当胶囊上方被应用窗口遮挡时自动禁止热区浮现、零误触；若抽屉正展开但应用切上来覆盖则自动收起退回底层。
+  - 抽屉复选框更新为 **`仅桌面`**（默认勾选），右键菜单同步新增 **`🖥️ 仅桌面悬浮（不显示在应用上）`** 快捷切换。
+- **彻底根治副屏熄屏在黑屏与黑色罩之间闪烁**：
+  - **移除每 3 秒 `dxva2.dll` 硬件 DDC/CI 轮询**：改为仅在展开亮度抽屉或主动调光时按需查询，搭配 `DisplaySettingsChanged` 事件被动感知，杜绝后台轮询反复唤醒显卡与已断开的副屏背光。
+  - **升级原生 CCD 显示拓扑控制**：使用 Windows 官方 `QueryDisplayConfig` / `SetDisplayConfig` 精准关闭副屏 Active 路径（断开前附带尝试一次 VCP `0xD6` DPMS 休眠指令，加 `1.2s` 防连点抖动），替换旧版 `DisplaySwitch.exe /internal`（保留作降级兜底）。
+  - **黑幕遮罩改为实心不透明原生纯黑窗口**：关闭 `AllowsTransparency`，规避 AMD 显卡 + Windows 11 MPO 透明分层闪烁；平时纯黑无任何发光文字（鼠标移入才轻显提示），并在开启黑幕时自动暂撤柔光调暗层避免双层冲突。
+
+---
+
 ## [v1.0.0] - 2026-11-27
 
 - **成品归档下载**：[SubScreenWidget-v1.0.0-win64.zip](https://github.com/yj3294666927-gif/desktop-widget/releases/download/v1.0.0/SubScreenWidget-v1.0.0-win64.zip)

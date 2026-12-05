@@ -6,13 +6,14 @@
 
 ## 核心功能亮点
 
-- **🫧 全隐身不脏壁纸 + 鼠标触碰即现**
+- **🫧 仅桌面悬浮 + 全隐身不脏壁纸 + 鼠标触碰即现**
+  - **仅桌面层级（不显示在任何应用之上）**：通过 `Owner = Progman` + `WM_WINDOWPOSCHANGING (HWND_BOTTOM)` 钉死在桌面层，绝不压住浏览器、聊天软件、视频或游戏；按 `Win + D` 返回桌面时稳稳留驻不消失，完整兼容 `Wallpaper Engine` 动态壁纸；应用窗口遮挡时自动防误触（抽屉内与右键菜单仍可随时切回置顶模式）。
   - 默认常态透明度 **`0%` 全隐身**（同时开启鼠标点击穿透防误触），动态壁纸 100% 纯净无遮挡。
   - 采用 Win32 原生物理像素热区感应（兼容 4K 200% + 1080P 100% 跨屏混合 DPI），鼠标轻靠停靠位置 `50ms` 内丝滑浮现；支持抽屉内 **`0% ~ 80%` 无级透明度滑块** 与右键四档快切。
   - 不占任务栏、不进 `Alt+Tab`，自由拖动至屏幕任意位置并自动记忆坐标。
-- **🖥️ 双屏专属控制**
-  - **副屏黑幕遮罩（`🌑` / `Ctrl+Alt+B`）**：副屏瞬间纯黑护眼且**绝不挤走副屏窗口**，双击黑幕任意处或按热键秒醒。
-  - **副屏硬件真熄屏 / 恢复双屏（`🔌` / `Ctrl+Alt+P`）**：调用 `DisplaySwitch.exe` 在单主屏与双屏扩展间秒切。
+- **🖥️ 双屏专属控制（零闪烁升级）**
+  - **副屏黑幕遮罩（`🌑` / `Ctrl+Alt+B`）**：原生不透明实心纯黑窗体（规避 AMD 显卡 MPO 透明层闪烁），副屏瞬间纯黑护眼且**绝不挤走副屏窗口**，平时无发光字、鼠标移入轻显提示，双击黑幕或按热键秒醒。
+  - **副屏硬件真熄屏 / 恢复双屏（`🔌` / `Ctrl+Alt+P`）**：采用 Windows 原生 CCD API（`QueryDisplayConfig` / `SetDisplayConfig`）精准断开副屏信号路径（断开前附带尝试 VCP `0xD6` DPMS 休眠指令，彻底移除后台 DDC 硬件轮询避免反复唤醒副屏背光），一键秒切还原双屏扩展。
   - **主副屏独立亮度滑块**：主屏直连显示器硬件 `DDC/CI`（`dxva2.dll`）调光；不支持 DDC 的副屏自动启用点击穿透柔光调暗层，丝滑护眼且不影响副屏正常操作。
 - **🔊 悬停滚轮调音 & 迷你媒体切歌**
   - 鼠标悬停在 `● HUB` 胶囊上直接**滚动滚轮**实时调节系统主音量（基于 Windows 原生 `Core Audio COM`），左侧 `HUB` 字样原地闪显当前音量百分比，停滚 `1.2s` 自动还原。
@@ -45,7 +46,8 @@
 
 | 版本号 | 发布日期 | 状态 | 成品下载（免编译直接运行） | 源码快照（Git Tag） | 核心更新摘要 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **`v1.0.0`** | 2026-11-27 | ✅ 当前稳定版 | [SubScreenWidget-v1.0.0-win64.zip](https://github.com/yj3294666927-gif/desktop-widget/releases/download/v1.0.0/SubScreenWidget-v1.0.0-win64.zip) | [v1.0.0](https://github.com/yj3294666927-gif/desktop-widget/tree/v1.0.0) | 首个正式稳定版：0% 全隐身触碰浮现、双屏黑幕/真熄屏/独立亮度、滚轮调音+切歌、定时关机、游戏模式直连 |
+| **`v1.1.0`** | 2026-12-05 | ✅ 当前稳定版 | [SubScreenWidget-v1.1.0-win64.zip](https://github.com/yj3294666927-gif/desktop-widget/releases/download/v1.1.0/SubScreenWidget-v1.1.0-win64.zip) | [v1.1.0](https://github.com/yj3294666927-gif/desktop-widget/tree/v1.1.0) | 仅桌面悬浮（不显示在任何应用之上、抗 `Win+D`、兼容 `Wallpaper Engine`）+ 原生 CCD 精准断连副屏 + 实心黑幕去 MPO 闪烁 + 移除后台 DDC 硬件轮询 |
+| **`v1.0.0`** | 2026-11-27 | 📦 历史归档 | [SubScreenWidget-v1.0.0-win64.zip](https://github.com/yj3294666927-gif/desktop-widget/releases/download/v1.0.0/SubScreenWidget-v1.0.0-win64.zip) | [v1.0.0](https://github.com/yj3294666927-gif/desktop-widget/tree/v1.0.0) | 首个正式稳定版：0% 全隐身触碰浮现、双屏黑幕/真熄屏/独立亮度、滚轮调音+切歌、定时关机、游戏模式直连 |
 
 ### 如何回退到旧版本
 1. **成品直接回退**：点击上表对应版本的 `.zip` 下载链接（或打开 [Releases 页面](https://github.com/yj3294666927-gif/desktop-widget/releases)），退出当前悬浮窗后用旧版 `SubScreenWidget.exe` 覆盖替换即可。

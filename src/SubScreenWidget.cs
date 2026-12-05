@@ -33,19 +33,27 @@ namespace SubScreenWidgetApp
     internal static class Native
     {
         public const int GWL_EXSTYLE = -20;
+        public const int GWLP_HWNDPARENT = -8;
         public const int WS_EX_TRANSPARENT = 0x00000020;
         public const int WS_EX_TOOLWINDOW = 0x00000080;
         public const int WS_EX_NOACTIVATE = 0x08000000;
         public const int WS_EX_LAYERED = 0x00080000;
 
         public static readonly IntPtr HWND_TOPMOST = new IntPtr(-1);
+        public static readonly IntPtr HWND_NOTOPMOST = new IntPtr(-2);
+        public static readonly IntPtr HWND_BOTTOM = new IntPtr(1);
+        public const uint SWP_NOSIZE = 0x0001;
+        public const uint SWP_NOMOVE = 0x0002;
+        public const uint SWP_NOZORDER = 0x0004;
         public const uint SWP_NOACTIVATE = 0x0010;
         public const uint SWP_SHOWWINDOW = 0x0040;
 
+        public const int WM_WINDOWPOSCHANGING = 0x0046;
         public const int WM_HOTKEY = 0x0312;
         public const uint MOD_ALT = 0x0001;
         public const uint MOD_CONTROL = 0x0002;
         public const uint MOD_NOREPEAT = 0x4000;
+        public const uint GA_ROOT = 2;
 
         public const byte VK_VOLUME_MUTE = 0xAD;
         public const byte VK_VOLUME_DOWN = 0xAE;
@@ -60,6 +68,18 @@ namespace SubScreenWidgetApp
 
         [StructLayout(LayoutKind.Sequential)]
         public struct POINT { public int X, Y; }
+
+        [StructLayout(LayoutKind.Sequential)]
+        public struct WINDOWPOS
+        {
+            public IntPtr hwnd;
+            public IntPtr hwndInsertAfter;
+            public int x;
+            public int y;
+            public int cx;
+            public int cy;
+            public uint flags;
+        }
 
         [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Auto)]
         public struct MONITORINFOEX
@@ -80,14 +100,99 @@ namespace SubScreenWidgetApp
             public string szPhysicalMonitorDescription;
         }
 
+        // ── Windows 原生 CCD (Connecting and Configuring Displays) 显示拓扑结构 ──
+        public const uint QDC_ONLY_ACTIVE_PATHS = 0x00000002;
+        public const uint DISPLAYCONFIG_PATH_ACTIVE = 0x00000001;
+        public const uint DISPLAYCONFIG_PATH_MODE_IDX_INVALID = 0xFFFFFFFF;
+        public const uint SDC_TOPOLOGY_EXTEND = 0x00000004;
+        public const uint SDC_USE_SUPPLIED_DISPLAY_CONFIG = 0x00000020;
+        public const uint SDC_APPLY = 0x00000080;
+        public const uint SDC_SAVE_TO_DATABASE = 0x00000200;
+        public const uint SDC_ALLOW_CHANGES = 0x00000400;
+
+        [StructLayout(LayoutKind.Sequential)]
+        public struct LUID { public uint LowPart; public int HighPart; }
+
+        [StructLayout(LayoutKind.Sequential)]
+        public struct DISPLAYCONFIG_PATH_SOURCE_INFO
+        {
+            public LUID adapterId;
+            public uint id;
+            public uint modeInfoIdx;
+            public uint statusFlags;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        public struct DISPLAYCONFIG_PATH_TARGET_INFO
+        {
+            public LUID adapterId;
+            public uint id;
+            public uint modeInfoIdx;
+            public uint outputTechnology;
+            public uint rotation;
+            public uint scaling;
+            public uint refreshNum;
+            public uint refreshDen;
+            public uint scanLineOrdering;
+            [MarshalAs(UnmanagedType.Bool)] public bool targetAvailable;
+            public uint statusFlags;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        public struct DISPLAYCONFIG_PATH_INFO
+        {
+            public DISPLAYCONFIG_PATH_SOURCE_INFO sourceInfo;
+            public DISPLAYCONFIG_PATH_TARGET_INFO targetInfo;
+            public uint flags;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        public struct DISPLAYCONFIG_MODE_INFO
+        {
+            public uint infoType;
+            public uint id;
+            public LUID adapterId;
+            [MarshalAs(UnmanagedType.ByValArray, SizeConst = 48)]
+            public byte[] pad;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        public struct DISPLAYCONFIG_DEVICE_INFO_HEADER
+        {
+            public int type;
+            public uint size;
+            public LUID adapterId;
+            public uint id;
+        }
+
+        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+        public struct DISPLAYCONFIG_SOURCE_DEVICE_NAME
+        {
+            public DISPLAYCONFIG_DEVICE_INFO_HEADER header;
+            [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)]
+            public string viewGdiDeviceName;
+        }
+
         public delegate bool MonitorEnumProc(IntPtr hMonitor, IntPtr hdc, ref RECT lprc, IntPtr dwData);
 
         [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
         [DllImport("user32.dll")] public static extern int GetWindowLong(IntPtr hWnd, int nIndex);
         [DllImport("user32.dll")] public static extern int SetWindowLong(IntPtr hWnd, int nIndex, int dwNewLong);
+        [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW")] private static extern IntPtr SetWindowLongPtr64(IntPtr hWnd, int nIndex, IntPtr dwNewLong);
+        [DllImport("user32.dll", EntryPoint = "SetWindowLongW")] private static extern IntPtr SetWindowLong32(IntPtr hWnd, int nIndex, IntPtr dwNewLong);
         [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr hWnd, IntPtr hWndInsertAfter, int X, int Y, int cx, int cy, uint uFlags);
         [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr hWnd, out RECT lpRect);
         [DllImport("user32.dll")] public static extern bool GetCursorPos(out POINT lpPoint);
+        [DllImport("user32.dll")] public static extern IntPtr WindowFromPoint(POINT point);
+        [DllImport("user32.dll")] public static extern IntPtr GetAncestor(IntPtr hwnd, uint gaFlags);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindow(string lpClassName, string lpWindowName);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetClassName(IntPtr hWnd, StringBuilder lpClassName, int nMaxCount);
+        [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint lpdwProcessId);
+
+        public static IntPtr SetWindowLongPtr(IntPtr hWnd, int nIndex, IntPtr dwNewLong)
+        {
+            return IntPtr.Size == 8 ? SetWindowLongPtr64(hWnd, nIndex, dwNewLong) : SetWindowLong32(hWnd, nIndex, dwNewLong);
+        }
         [DllImport("user32.dll")] public static extern bool RegisterHotKey(IntPtr hWnd, int id, uint fsModifiers, uint vk);
         [DllImport("user32.dll")] public static extern bool UnregisterHotKey(IntPtr hWnd, int id);
         [DllImport("user32.dll")] public static extern bool EnumDisplayMonitors(IntPtr hdc, IntPtr lprc, MonitorEnumProc lpfn, IntPtr dwData);
@@ -100,6 +205,12 @@ namespace SubScreenWidgetApp
         [DllImport("dxva2.dll", SetLastError = true)] public static extern bool DestroyPhysicalMonitors(uint size, PHYSICAL_MONITOR[] array);
         [DllImport("dxva2.dll", SetLastError = true)] public static extern bool GetMonitorBrightness(IntPtr hMonitor, out uint min, out uint cur, out uint max);
         [DllImport("dxva2.dll", SetLastError = true)] public static extern bool SetMonitorBrightness(IntPtr hMonitor, uint newBrightness);
+        [DllImport("dxva2.dll", SetLastError = true)] public static extern bool SetVCPFeature(IntPtr hMonitor, byte bVCPCode, uint dwNewValue);
+
+        [DllImport("user32.dll")] public static extern int GetDisplayConfigBufferSizes(uint flags, out uint numPathArrayElements, out uint numModeInfoArrayElements);
+        [DllImport("user32.dll")] public static extern int QueryDisplayConfig(uint flags, ref uint numPathArrayElements, [Out] DISPLAYCONFIG_PATH_INFO[] pathArray, ref uint numModeInfoArrayElements, [Out] DISPLAYCONFIG_MODE_INFO[] modeInfoArray, IntPtr currentTopologyId);
+        [DllImport("user32.dll")] public static extern int SetDisplayConfig(uint numPathArrayElements, [In] DISPLAYCONFIG_PATH_INFO[] pathArray, uint numModeInfoArrayElements, [In] DISPLAYCONFIG_MODE_INFO[] modeInfoArray, uint flags);
+        [DllImport("user32.dll")] public static extern int DisplayConfigGetDeviceInfo(ref DISPLAYCONFIG_SOURCE_DEVICE_NAME requestPacket);
 
         public static void SendMediaKey(byte vk)
         {
@@ -281,7 +392,7 @@ namespace SubScreenWidgetApp
         public double WindowLeft = -99999;
         public double WindowTop = -99999;
         public double IdleOpacity = 0.0; // 默认 0% 全透明隐身，鼠标触碰浮现，不污染壁纸
-        public bool Topmost = true;
+        public bool Topmost = false; // 默认仅桌面悬浮，不显示在任何应用窗口之上
         public bool HotkeysEnabled = true;
         public int PrimaryBrightness = 80;
         public int SecondaryBrightness = 100;
@@ -343,7 +454,12 @@ namespace SubScreenWidgetApp
 
     internal static class MonitorManager
     {
-        public static List<MonitorEntry> Enumerate()
+        private static DateTime lastTopologySwitchUtc = DateTime.MinValue;
+
+        /// <summary>
+        /// 枚举显示器。默认不探测 DDC/CI 硬件总线，防止周期轮询反复唤醒显卡与副屏导致背光闪烁！
+        /// </summary>
+        public static List<MonitorEntry> Enumerate(bool probeDdc)
         {
             var list = new List<MonitorEntry>();
             Native.EnumDisplayMonitors(IntPtr.Zero, IntPtr.Zero, delegate (IntPtr hMon, IntPtr hdc, ref Native.RECT rc, IntPtr data)
@@ -357,9 +473,17 @@ namespace SubScreenWidgetApp
                     item.DeviceName = mi.szDevice;
                     item.IsPrimary = (mi.dwFlags & 1) != 0;
                     item.Bounds = mi.rcMonitor;
-                    int cur;
-                    item.SupportsDdc = TryGetDdcBrightness(hMon, out cur);
-                    item.CurrentBrightness = item.SupportsDdc ? cur : 100;
+                    if (probeDdc)
+                    {
+                        int cur;
+                        item.SupportsDdc = TryGetDdcBrightness(hMon, out cur);
+                        item.CurrentBrightness = item.SupportsDdc ? cur : 100;
+                    }
+                    else
+                    {
+                        item.SupportsDdc = false;
+                        item.CurrentBrightness = 100;
+                    }
                     list.Add(item);
                 }
                 return true;
@@ -367,16 +491,16 @@ namespace SubScreenWidgetApp
             return list;
         }
 
-        public static MonitorEntry GetPrimary()
+        public static MonitorEntry GetPrimary(bool probeDdc)
         {
-            var all = Enumerate();
+            var all = Enumerate(probeDdc);
             for (int i = 0; i < all.Count; i++) if (all[i].IsPrimary) return all[i];
             return all.Count > 0 ? all[0] : null;
         }
 
-        public static MonitorEntry GetSecondary()
+        public static MonitorEntry GetSecondary(bool probeDdc)
         {
-            var all = Enumerate();
+            var all = Enumerate(probeDdc);
             for (int i = 0; i < all.Count; i++) if (!all[i].IsPrimary) return all[i];
             return null;
         }
@@ -424,15 +548,107 @@ namespace SubScreenWidgetApp
             return ok;
         }
 
-        public static void SetDisplayTopology(bool secondaryOff)
+        /// <summary>
+        /// 尝试通过 VCP 0xD6 发送一次硬件 DPMS 待机/休眠指令（支持 DDC 的显示器会立刻熄灭背光，不支持则静默忽略）
+        /// </summary>
+        public static void TrySendMonitorStandbyVcp(IntPtr hMon)
         {
             try
             {
-                string arg = secondaryOff ? "/internal" : "/extend";
-                Process.Start(new ProcessStartInfo("DisplaySwitch.exe", arg) { UseShellExecute = true });
-                AppLog.Write("切换显示拓扑: DisplaySwitch.exe " + arg);
+                uint count = 0;
+                if (!Native.GetNumberOfPhysicalMonitorsFromHMONITOR(hMon, out count) || count == 0) return;
+                var arr = new Native.PHYSICAL_MONITOR[count];
+                if (!Native.GetPhysicalMonitorsFromHMONITOR(hMon, count, arr)) return;
+                try
+                {
+                    // VCP 0xD6 Power Mode: 0x04 = Off (DPM), 0x05 = Hard Off
+                    Native.SetVCPFeature(arr[0].hPhysicalMonitor, 0xD6, 4);
+                }
+                finally { Native.DestroyPhysicalMonitors(count, arr); }
+            }
+            catch { }
+        }
+
+        /// <summary>
+        /// 使用 Windows 原生 CCD SetDisplayConfig 精确断开副屏或恢复双屏扩展（比 DisplaySwitch /internal 更精准稳定）
+        /// </summary>
+        public static void SetDisplayTopology(bool secondaryOff)
+        {
+            // 防抖 1.2 秒，避免连点造成显卡显示管线反复重协商闪烁
+            if ((DateTime.UtcNow - lastTopologySwitchUtc).TotalMilliseconds < 1200) return;
+            lastTopologySwitchUtc = DateTime.UtcNow;
+
+            try
+            {
+                if (secondaryOff)
+                {
+                    // 先对副屏尝试发送一次 VCP DPMS 待机指令（兼容支持 DDC/CI 的副屏）
+                    var sec = GetSecondary(false);
+                    if (sec != null) TrySendMonitorStandbyVcp(sec.HMonitor);
+
+                    if (DisconnectSecondaryViaCcd())
+                    {
+                        AppLog.Write("已通过原生 CCD SetDisplayConfig 精准断开副屏信号");
+                        return;
+                    }
+                    // 兜底：若 CCD 失败则降级 DisplaySwitch /internal
+                    Process.Start(new ProcessStartInfo("DisplaySwitch.exe", "/internal") { UseShellExecute = true });
+                    AppLog.Write("CCD 回退切换: DisplaySwitch.exe /internal");
+                }
+                else
+                {
+                    int res = Native.SetDisplayConfig(0, null, 0, null,
+                        Native.SDC_APPLY | Native.SDC_TOPOLOGY_EXTEND | Native.SDC_ALLOW_CHANGES);
+                    if (res == 0)
+                    {
+                        AppLog.Write("已通过原生 CCD SetDisplayConfig 恢复双屏扩展");
+                        return;
+                    }
+                    Process.Start(new ProcessStartInfo("DisplaySwitch.exe", "/extend") { UseShellExecute = true });
+                    AppLog.Write("CCD 扩展回退 (err=" + res + "): DisplaySwitch.exe /extend");
+                }
             }
             catch (Exception ex) { AppLog.Write("切换显示拓扑失败: " + ex.Message); }
+        }
+
+        private static bool DisconnectSecondaryViaCcd()
+        {
+            var pri = GetPrimary(false);
+            if (pri == null || string.IsNullOrEmpty(pri.DeviceName)) return false;
+
+            uint pc, mc;
+            if (Native.GetDisplayConfigBufferSizes(Native.QDC_ONLY_ACTIVE_PATHS, out pc, out mc) != 0 || pc <= 1)
+                return false;
+
+            var paths = new Native.DISPLAYCONFIG_PATH_INFO[pc];
+            var modes = new Native.DISPLAYCONFIG_MODE_INFO[mc];
+            if (Native.QueryDisplayConfig(Native.QDC_ONLY_ACTIVE_PATHS, ref pc, paths, ref mc, modes, IntPtr.Zero) != 0)
+                return false;
+
+            var keepPrimary = new List<Native.DISPLAYCONFIG_PATH_INFO>();
+            for (int i = 0; i < pc; i++)
+            {
+                var sname = new Native.DISPLAYCONFIG_SOURCE_DEVICE_NAME();
+                sname.header.type = 1; // DISPLAYCONFIG_DEVICE_INFO_GET_SOURCE_NAME
+                sname.header.size = (uint)Marshal.SizeOf(typeof(Native.DISPLAYCONFIG_SOURCE_DEVICE_NAME));
+                sname.header.adapterId = paths[i].sourceInfo.adapterId;
+                sname.header.id = paths[i].sourceInfo.id;
+                if (Native.DisplayConfigGetDeviceInfo(ref sname) == 0 &&
+                    string.Equals(sname.viewGdiDeviceName, pri.DeviceName, StringComparison.OrdinalIgnoreCase))
+                {
+                    var p = paths[i];
+                    p.flags |= Native.DISPLAYCONFIG_PATH_ACTIVE;
+                    p.sourceInfo.modeInfoIdx = Native.DISPLAYCONFIG_PATH_MODE_IDX_INVALID;
+                    p.targetInfo.modeInfoIdx = Native.DISPLAYCONFIG_PATH_MODE_IDX_INVALID;
+                    keepPrimary.Add(p);
+                }
+            }
+            if (keepPrimary.Count == 0) return false;
+
+            var arr = keepPrimary.ToArray();
+            int r = Native.SetDisplayConfig((uint)arr.Length, arr, 0, null,
+                Native.SDC_APPLY | Native.SDC_USE_SUPPLIED_DISPLAY_CONFIG | Native.SDC_ALLOW_CHANGES | Native.SDC_SAVE_TO_DATABASE);
+            return r == 0;
         }
 
         public static bool IsAutoStartEnabled()
@@ -469,6 +685,7 @@ namespace SubScreenWidgetApp
     {
         private readonly bool clickThrough;
         private Native.RECT targetRect;
+        private TextBlock hintLabel;
 
         public ScreenOverlayWindow(Native.RECT rect, bool isClickThrough, double initialOpacity, Action onDoubleClickClose)
         {
@@ -478,28 +695,38 @@ namespace SubScreenWidgetApp
             ResizeMode = ResizeMode.NoResize;
             ShowInTaskbar = false;
             Topmost = true;
-            AllowsTransparency = true;
             Background = new WSolidColorBrush(WColor.FromRgb(0, 0, 0));
-            Opacity = initialOpacity;
             Left = -32000;
             Top = -32000;
             Width = 100;
             Height = 100;
 
-            if (!isClickThrough)
+            if (isClickThrough)
             {
+                // 半透明柔光调暗层才需要分层透明
+                AllowsTransparency = true;
+                Opacity = initialOpacity;
+            }
+            else
+            {
+                // 纯黑遮罩必须使用实心不透明原生窗体（彻底规避 AMD 显卡 MPO 透明层闪烁！）
+                AllowsTransparency = false;
                 Cursor = Cursors.Hand;
-                Content = new TextBlock
+                hintLabel = new TextBlock
                 {
-                    Text = "副屏已进入黑幕休眠  ·  双击此处或按 Ctrl+Alt+B 唤醒",
-                    Foreground = new WSolidColorBrush(WColor.FromArgb(46, 255, 255, 255)),
+                    Text = "副屏黑幕中  ·  双击此处或按 Ctrl+Alt+B 唤醒",
+                    Foreground = new WSolidColorBrush(WColor.FromArgb(60, 255, 255, 255)),
                     FontFamily = new System.Windows.Media.FontFamily("Microsoft YaHei UI"),
                     FontSize = 13,
                     HorizontalAlignment = HorizontalAlignment.Center,
                     VerticalAlignment = VerticalAlignment.Bottom,
                     Margin = new Thickness(0, 0, 0, 24),
-                    IsHitTestVisible = false
+                    IsHitTestVisible = false,
+                    Visibility = Visibility.Collapsed // 平时纯黑无任何发光文字，鼠标移入才轻显提示
                 };
+                Content = hintLabel;
+                MouseEnter += delegate { if (hintLabel != null) hintLabel.Visibility = Visibility.Visible; };
+                MouseLeave += delegate { if (hintLabel != null) hintLabel.Visibility = Visibility.Collapsed; };
                 MouseDoubleClick += delegate { if (onDoubleClickClose != null) onDoubleClickClose(); };
             }
 
@@ -541,7 +768,8 @@ namespace SubScreenWidgetApp
         private UniformGrid shutdownPresetRow;
         private TextBox txtCustomMin;
         private Slider sldSecondary, sldPrimary, sldIdleOpacity;
-        private CheckBox chkTopmost, chkAutoStart;
+        private CheckBox chkDesktopOnly, chkAutoStart;
+        private MenuItem miDesktopOnly;
         private bool isExpanded;
         private bool updatingUi;
         private bool isCurrentlyHovered;
@@ -549,6 +777,9 @@ namespace SubScreenWidgetApp
         private DateTime peekUntilUtc = DateTime.MinValue;
         private DateTime leaveTimestampUtc = DateTime.MinValue;
         private IntPtr myHwnd = IntPtr.Zero;
+        private IntPtr attachedProgman = IntPtr.Zero;
+        private IntPtr cachedProbeRoot = IntPtr.Zero;
+        private bool cachedProbeIsDesktop = false;
         private DispatcherTimer priThrottle, secThrottle, pollTimer, volFlashTimer, hoverSenseTimer;
         private int pendingPri = -1, pendingSec = -1;
 
@@ -576,6 +807,11 @@ namespace SubScreenWidgetApp
                 int ex = Native.GetWindowLong(myHwnd, Native.GWL_EXSTYLE);
                 ex |= Native.WS_EX_TOOLWINDOW;
                 Native.SetWindowLong(myHwnd, Native.GWL_EXSTYLE, ex);
+
+                var src = HwndSource.FromHwnd(myHwnd);
+                if (src != null) src.AddHook(DesktopLayerWndProc);
+
+                ApplyLayerMode();
             };
 
             // 首次启动先短暂显现 2.4 秒提示位置，随后丝滑淡出隐身不污染壁纸
@@ -585,7 +821,7 @@ namespace SubScreenWidgetApp
             capsuleBorder.PreviewMouseWheel += HandleCapsuleWheel;
             capsuleBorder.MouseDown += HandleCapsuleMiddleClick;
 
-            // 物理像素热区感应：即使 0% 全透明隐身，鼠标触碰到胶囊位置也能在 50ms 内丝滑浮现
+            // 物理像素热区感应：仅桌面模式下只响应裸露桌面触碰，绝不干扰应用窗口
             hoverSenseTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(55) };
             hoverSenseTimer.Tick += CheckCursorProximity;
             hoverSenseTimer.Start();
@@ -623,6 +859,95 @@ namespace SubScreenWidgetApp
             };
         }
 
+        /// <summary>
+        /// 拦截窗口层级变化：仅桌面模式下强制保持 HWND_BOTTOM（绝不浮到任何应用窗口之上）
+        /// </summary>
+        private IntPtr DesktopLayerWndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
+        {
+            if (msg == Native.WM_WINDOWPOSCHANGING && !ctrl.Config.Topmost)
+            {
+                var wp = (Native.WINDOWPOS)Marshal.PtrToStructure(lParam, typeof(Native.WINDOWPOS));
+                wp.hwndInsertAfter = Native.HWND_BOTTOM;
+                wp.flags &= ~Native.SWP_NOZORDER;
+                Marshal.StructureToPtr(wp, lParam, false);
+            }
+            return IntPtr.Zero;
+        }
+
+        /// <summary>
+        /// 应用层级模式：仅桌面模式通过 Owner=Progman + HWND_BOTTOM 贴合桌面（抗 Win+D 且兼容 Wallpaper Engine）
+        /// </summary>
+        public void ApplyLayerMode()
+        {
+            if (myHwnd == IntPtr.Zero) return;
+            if (!ctrl.Config.Topmost)
+            {
+                Topmost = false;
+                IntPtr progman = Native.FindWindow("Progman", null);
+                if (progman != IntPtr.Zero && attachedProgman != progman)
+                {
+                    Native.SetWindowLongPtr(myHwnd, Native.GWLP_HWNDPARENT, progman);
+                    attachedProgman = progman;
+                }
+                Native.SetWindowPos(myHwnd, Native.HWND_BOTTOM, 0, 0, 0, 0,
+                    Native.SWP_NOMOVE | Native.SWP_NOSIZE | Native.SWP_NOACTIVATE);
+            }
+            else
+            {
+                if (attachedProgman != IntPtr.Zero)
+                {
+                    Native.SetWindowLongPtr(myHwnd, Native.GWLP_HWNDPARENT, IntPtr.Zero);
+                    attachedProgman = IntPtr.Zero;
+                }
+                Topmost = true;
+                Native.SetWindowPos(myHwnd, Native.HWND_TOPMOST, 0, 0, 0, 0,
+                    Native.SWP_NOMOVE | Native.SWP_NOSIZE | Native.SWP_NOACTIVATE);
+            }
+        }
+
+        /// <summary>
+        /// 检测指定屏幕物理坐标是否直接位于桌面（壁纸/桌面图标/Wallpaper Engine）或胶囊自身之上
+        /// </summary>
+        private bool IsPointOverDesktopOrSelf(Native.POINT pt)
+        {
+            IntPtr hUnder = Native.WindowFromPoint(pt);
+            if (hUnder == IntPtr.Zero) return false;
+            IntPtr hRoot = Native.GetAncestor(hUnder, Native.GA_ROOT);
+            if (hRoot == IntPtr.Zero) hRoot = hUnder;
+            if (hUnder == myHwnd || hRoot == myHwnd) return true;
+
+            if (IsDesktopClass(hUnder) || IsDesktopClass(hRoot)) return true;
+
+            if (hRoot == cachedProbeRoot) return cachedProbeIsDesktop;
+
+            bool isDesk = false;
+            try
+            {
+                uint pid;
+                Native.GetWindowThreadProcessId(hRoot, out pid);
+                if (pid != 0)
+                {
+                    using (var p = Process.GetProcessById((int)pid))
+                    {
+                        string pname = (p.ProcessName ?? "").ToLowerInvariant();
+                        if (pname.IndexOf("wallpaper") >= 0) isDesk = true;
+                    }
+                }
+            }
+            catch { }
+            cachedProbeRoot = hRoot;
+            cachedProbeIsDesktop = isDesk;
+            return isDesk;
+        }
+
+        private static bool IsDesktopClass(IntPtr h)
+        {
+            var sb = new StringBuilder(64);
+            if (Native.GetClassName(h, sb, 64) <= 0) return false;
+            string c = sb.ToString();
+            return c == "Progman" || c == "WorkerW" || c == "SysListView32" || c == "SHELLDLL_DefView";
+        }
+
         private static WSolidColorBrush B(byte a, byte r, byte g, byte b)
         {
             return new WSolidColorBrush(WColor.FromArgb(a, r, g, b));
@@ -650,6 +975,7 @@ namespace SubScreenWidgetApp
             peekUntilUtc = DateTime.UtcNow.AddMilliseconds(ms);
             SetClickThrough(false);
             AnimateOpacity(0.95, 160);
+            if (!ctrl.Config.Topmost) ApplyLayerMode();
         }
 
         public void ApplyIdleOpacityNow()
@@ -668,17 +994,39 @@ namespace SubScreenWidgetApp
 
             bool menuOpen = (ContextMenu != null && ContextMenu.IsOpen);
             bool peeking = DateTime.UtcNow < peekUntilUtc;
+            bool desktopOnly = !ctrl.Config.Topmost;
 
             Native.RECT rc;
             Native.POINT pt;
             bool inside = false;
+            bool coveredByApp = false;
             if (Native.GetWindowRect(myHwnd, out rc) && Native.GetCursorPos(out pt))
             {
-                // 四周加 4px 触碰容错，贴屏幕顶边/右边时鼠标轻轻一靠即刻唤醒
-                inside = (pt.X >= rc.Left - 4 && pt.X <= rc.Right + 4 && pt.Y >= rc.Top - 4 && pt.Y <= rc.Bottom + 4);
+                bool inBounds = (pt.X >= rc.Left - 4 && pt.X <= rc.Right + 4 && pt.Y >= rc.Top - 4 && pt.Y <= rc.Bottom + 4);
+                if (desktopOnly)
+                {
+                    // 仅桌面模式：先确认鼠标触碰点没有被其他应用窗口挡住，绝不在应用上触发显现或拦截点击
+                    inside = inBounds && IsPointOverDesktopOrSelf(pt);
+
+                    // 若抽屉正处于展开状态但有应用窗口切上来覆盖了中心区，自动收起抽屉退回底层
+                    if (isExpanded && !inBounds && !menuOpen)
+                    {
+                        var centerPt = new Native.POINT { X = (rc.Left + rc.Right) / 2, Y = (rc.Top + rc.Bottom) / 2 };
+                        if (!IsPointOverDesktopOrSelf(centerPt)) coveredByApp = true;
+                    }
+                }
+                else
+                {
+                    inside = inBounds;
+                }
             }
 
-            if (inside || isExpanded || menuOpen || peeking)
+            if (coveredByApp)
+            {
+                CollapseDrawer();
+            }
+
+            if (inside || (isExpanded && !coveredByApp) || menuOpen || peeking)
             {
                 leaveTimestampUtc = DateTime.MinValue;
                 if (!isCurrentlyHovered || isClickThroughHidden)
@@ -1055,20 +1403,22 @@ namespace SubScreenWidgetApp
             foot.Children.Add(btnHideTray);
 
             var chkRow = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-            chkTopmost = new CheckBox
+            chkDesktopOnly = new CheckBox
             {
-                Content = "置顶",
+                Content = "仅桌面",
+                ToolTip = "勾选：仅贴在桌面上悬浮，绝不显示在任何应用之上\n取消勾选：全局置顶显示在应用窗口之上",
                 Foreground = B(200, 210, 225, 245),
                 FontSize = 10.5,
                 Margin = new Thickness(0, 0, 10, 0),
                 Cursor = Cursors.Hand
             };
-            chkTopmost.Click += delegate
+            chkDesktopOnly.Click += delegate
             {
-                bool t = chkTopmost.IsChecked == true;
-                Topmost = t;
-                ctrl.Config.Topmost = t;
+                bool desktopOnly = chkDesktopOnly.IsChecked == true;
+                ctrl.Config.Topmost = !desktopOnly;
                 ctrl.Config.Save();
+                ApplyLayerMode();
+                RefreshState();
             };
 
             chkAutoStart = new CheckBox
@@ -1080,7 +1430,7 @@ namespace SubScreenWidgetApp
             };
             chkAutoStart.Click += delegate { MonitorManager.SetAutoStart(chkAutoStart.IsChecked == true); };
 
-            chkRow.Children.Add(chkTopmost);
+            chkRow.Children.Add(chkDesktopOnly);
             chkRow.Children.Add(chkAutoStart);
             foot.Children.Add(chkRow);
             dStack.Children.Add(foot);
@@ -1218,6 +1568,22 @@ namespace SubScreenWidgetApp
             miResetPos.Click += delegate { ResetToDefaultPosition(); };
             cm.Items.Add(miResetPos);
 
+            miDesktopOnly = new MenuItem
+            {
+                Header = "🖥️ 仅桌面悬浮（不显示在应用上）",
+                IsCheckable = true,
+                IsChecked = !ctrl.Config.Topmost
+            };
+            miDesktopOnly.Click += delegate
+            {
+                bool desktopOnly = miDesktopOnly.IsChecked;
+                ctrl.Config.Topmost = !desktopOnly;
+                ctrl.Config.Save();
+                ApplyLayerMode();
+                RefreshState();
+            };
+            cm.Items.Add(miDesktopOnly);
+
             var miHide = new MenuItem { Header = "🙈 隐藏悬浮窗至托盘 (Ctrl+Alt+H)" };
             miHide.Click += delegate { CollapseDrawer(); Hide(); };
             cm.Items.Add(miHide);
@@ -1348,7 +1714,8 @@ namespace SubScreenWidgetApp
             if (fastTickCounter >= 3)
             {
                 fastTickCounter = 0;
-                RefreshState();
+                // 周期刷新严禁探测 DDC/CI 硬件总线，防止反复唤醒显卡与已熄屏的副屏！
+                RefreshState(false);
             }
         }
 
@@ -1372,10 +1739,15 @@ namespace SubScreenWidgetApp
 
         public void RefreshState()
         {
+            RefreshState(isExpanded);
+        }
+
+        public void RefreshState(bool probeDdc)
+        {
             updatingUi = true;
             try
             {
-                var sec = MonitorManager.GetSecondary();
+                var sec = MonitorManager.GetSecondary(false);
                 bool hasSec = (sec != null);
 
                 if (ctrl.IsBlackoutActive)
@@ -1412,27 +1784,38 @@ namespace SubScreenWidgetApp
                     if (!btnPower.IsMouseOver) btnPower.Background = B(0, 255, 255, 255);
                 }
 
-                var pri = MonitorManager.GetPrimary();
-                if (pri != null && pri.SupportsDdc && pendingPri < 0)
+                if (probeDdc)
                 {
-                    sldPrimary.Value = pri.CurrentBrightness;
-                    lblPriVal.Text = pri.CurrentBrightness + "%";
-                }
-                if (sec != null && sec.SupportsDdc)
-                {
-                    lblSecTag.Text = "🌙 副屏亮度（硬件）";
-                    if (pendingSec < 0) { sldSecondary.Value = sec.CurrentBrightness; lblSecVal.Text = sec.CurrentBrightness + "%"; }
+                    var pri = MonitorManager.GetPrimary(true);
+                    if (pri != null && pri.SupportsDdc && pendingPri < 0)
+                    {
+                        sldPrimary.Value = pri.CurrentBrightness;
+                        lblPriVal.Text = pri.CurrentBrightness + "%";
+                    }
+                    var secDdc = hasSec ? MonitorManager.GetSecondary(true) : null;
+                    if (secDdc != null && secDdc.SupportsDdc)
+                    {
+                        lblSecTag.Text = "🌙 副屏亮度（硬件）";
+                        if (pendingSec < 0) { sldSecondary.Value = secDdc.CurrentBrightness; lblSecVal.Text = secDdc.CurrentBrightness + "%"; }
+                    }
+                    else
+                    {
+                        lblSecTag.Text = hasSec ? "🌙 副屏亮度（柔光）" : "🌙 副屏（已断开）";
+                        if (pendingSec < 0) { sldSecondary.Value = ctrl.Config.SecondaryBrightness; lblSecVal.Text = ctrl.Config.SecondaryBrightness + "%"; }
+                    }
                 }
                 else
                 {
                     lblSecTag.Text = hasSec ? "🌙 副屏亮度（柔光）" : "🌙 副屏（已断开）";
-                    if (pendingSec < 0) { sldSecondary.Value = ctrl.Config.SecondaryBrightness; lblSecVal.Text = ctrl.Config.SecondaryBrightness + "%"; }
                 }
                 sldSecondary.IsEnabled = hasSec;
 
-                int vol; bool muted;
-                if (SystemAudio.TryGetVolume(out vol, out muted))
-                    UpdateDrawerAudioUi(vol, muted);
+                if (isExpanded)
+                {
+                    int vol; bool muted;
+                    if (SystemAudio.TryGetVolume(out vol, out muted))
+                        UpdateDrawerAudioUi(vol, muted);
+                }
 
                 RefreshShutdownUi();
                 int idlePct = (int)Math.Round(ctrl.Config.IdleOpacity * 100.0);
@@ -1442,8 +1825,10 @@ namespace SubScreenWidgetApp
                 lblOpacityVal.Text = idlePct == 0 ? "0% 全隐身" : (idlePct + "%");
                 lblOpacityVal.Foreground = idlePct == 0 ? B(230, 125, 211, 252) : B(210, 185, 210, 255);
 
-                chkTopmost.IsChecked = Topmost;
+                chkDesktopOnly.IsChecked = !ctrl.Config.Topmost;
+                if (miDesktopOnly != null) miDesktopOnly.IsChecked = !ctrl.Config.Topmost;
                 chkAutoStart.IsChecked = MonitorManager.IsAutoStartEnabled();
+                if (!ctrl.Config.Topmost) ApplyLayerMode();
             }
             finally { updatingUi = false; }
         }
@@ -1479,20 +1864,25 @@ namespace SubScreenWidgetApp
             if (Config.HotkeysEnabled) RegisterAllHotkeys();
 
             capsule = new FloatingCapsuleWindow(this);
-            capsule.RefreshState();
+            capsule.RefreshState(false);
             capsule.Show();
 
-            if (Config.SecondaryBrightness < 99 && MonitorManager.GetSecondary() != null)
+            SystemEvents.DisplaySettingsChanged += delegate
+            {
+                try { Dispatcher.BeginInvoke(new Action(delegate { if (capsule != null) capsule.RefreshState(false); })); } catch { }
+            };
+
+            if (Config.SecondaryBrightness < 99 && MonitorManager.GetSecondary(false) != null)
                 SetSecondaryBrightness(Config.SecondaryBrightness);
         }
 
         public void ShowCapsule()
         {
             if (capsule == null) return;
-            capsule.RefreshState();
+            capsule.RefreshState(false);
             capsule.Show();
             capsule.PeekBriefly(2200);
-            capsule.Activate();
+            if (Config.Topmost) capsule.Activate();
         }
 
         public void ToggleCapsuleVisible()
@@ -1504,17 +1894,28 @@ namespace SubScreenWidgetApp
 
         public void ToggleSecondaryBlackout()
         {
-            if (blackoutWin != null) { CloseBlackout(); return; }
-            var sec = MonitorManager.GetSecondary();
+            if (blackoutWin != null)
+            {
+                CloseBlackout();
+                // 唤醒黑幕后恢复原有副屏柔光调暗（如有）
+                if (Config.SecondaryBrightness < 99 && MonitorManager.GetSecondary(false) != null)
+                    SetSecondaryBrightness(Config.SecondaryBrightness);
+                return;
+            }
+            var sec = MonitorManager.GetSecondary(false);
             if (sec == null)
             {
                 ShowTip("副屏未连接", "当前只检测到主屏，点击 🖥️ 可恢复双屏扩展。");
                 return;
             }
+            // 先撤掉透明柔光层，防止双层叠加冲突闪烁
+            CloseSecondaryDim();
             blackoutWin = new ScreenOverlayWindow(sec.Bounds, false, 1.0, delegate
             {
                 CloseBlackout();
-                if (capsule != null && capsule.IsVisible) capsule.RefreshState();
+                if (Config.SecondaryBrightness < 99 && MonitorManager.GetSecondary(false) != null)
+                    SetSecondaryBrightness(Config.SecondaryBrightness);
+                if (capsule != null && capsule.IsVisible) capsule.RefreshState(false);
             });
             blackoutWin.Show();
         }
@@ -1539,7 +1940,7 @@ namespace SubScreenWidgetApp
 
         public void ToggleSecondaryHardwarePower()
         {
-            var sec = MonitorManager.GetSecondary();
+            var sec = MonitorManager.GetSecondary(false);
             if (sec != null)
             {
                 CloseBlackout();
@@ -1646,10 +2047,9 @@ namespace SubScreenWidgetApp
 
         public void SetPrimaryBrightness(int percent)
         {
-            var pri = MonitorManager.GetPrimary();
-            if (pri != null && pri.SupportsDdc)
+            var pri = MonitorManager.GetPrimary(false);
+            if (pri != null && MonitorManager.TrySetDdcBrightness(pri.HMonitor, percent))
             {
-                MonitorManager.TrySetDdcBrightness(pri.HMonitor, percent);
                 Config.PrimaryBrightness = percent;
                 Config.Save();
             }
@@ -1657,16 +2057,16 @@ namespace SubScreenWidgetApp
 
         public void SetSecondaryBrightness(int percent)
         {
-            var sec = MonitorManager.GetSecondary();
+            var sec = MonitorManager.GetSecondary(false);
             if (sec == null) return;
             Config.SecondaryBrightness = percent;
             Config.Save();
-            if (sec.SupportsDdc)
+            if (MonitorManager.TrySetDdcBrightness(sec.HMonitor, percent))
             {
-                MonitorManager.TrySetDdcBrightness(sec.HMonitor, percent);
                 CloseSecondaryDim();
                 return;
             }
+            if (blackoutWin != null) return; // 黑幕遮罩开启期间不叠加半透明柔光层
             if (percent >= 99) { CloseSecondaryDim(); return; }
             double alpha = (100 - percent) / 100.0 * 0.90;
             if (secDimWin == null)

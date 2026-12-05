@@ -2,7 +2,7 @@
   "WindowLeft": -99999,
   "WindowTop": -99999,
   "IdleOpacity": 0.0,
-  "Topmost": true,
+  "Topmost": false,
   "HotkeysEnabled": true,
   "PrimaryBrightness": 80,
   "SecondaryBrightness": 100,
